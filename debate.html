@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIエージェント議論ツール</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #eeece8;
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #9c9a92;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #252523;
+      --bg3: #2e2e2b;
+      --text: #e8e6df;
+      --text2: #9c9a92;
+      --text3: #5f5e5a;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+  }
+
+  .subtitle {
+    font-size: 0.85rem;
+    color: var(--text2);
+    margin-bottom: 2rem;
+  }
+
+  /* API Key section */
+  .apikey-section {
+    background: var(--bg2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .apikey-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+
+  .apikey-label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .apikey-saved {
+    font-size: 0.75rem;
+    color: #0f6e56;
+    background: #e1f5ee;
+    padding: 2px 8px;
+    border-radius: 20px;
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .apikey-saved { background: #085041; color: #9fe1cb; }
+  }
+
+  .apikey-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .apikey-row input {
+    flex: 1;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    background: var(--bg);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: monospace;
+  }
+
+  .apikey-row input:focus { outline: none; border-color: #378add; }
+
+  .btn-save {
+    padding: 8px 16px;
+    font-size: 0.875rem;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .btn-save:hover { opacity: 0.85; }
+
+  .apikey-hint {
+    font-size: 0.75rem;
+    color: var(--text3);
+    margin-top: 0.5rem;
+  }
+
+  .apikey-hint a { color: var(--text2); }
+
+  /* Input area */
+  .input-section { margin-bottom: 1.25rem; }
+
+  textarea {
+    width: 100%;
+    min-height: 90px;
+    padding: 12px 14px;
+    font-size: 0.9375rem;
+    background: var(--bg);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    resize: vertical;
+    font-family: inherit;
+    line-height: 1.6;
+  }
+
+  textarea:focus { outline: none; border-color: #378add; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .controls label {
+    font-size: 0.875rem;
+    color: var(--text2);
+  }
+
+  .controls select {
+    font-size: 0.875rem;
+    padding: 6px 10px;
+    background: var(--bg2);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+  }
+
+  .btn-run {
+    margin-left: auto;
+    padding: 10px 24px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  .btn-run:hover:not(:disabled) { opacity: 0.85; }
+  .btn-run:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Status */
+  .status {
+    font-size: 0.8125rem;
+    color: var(--text3);
+    min-height: 20px;
+    margin-bottom: 0.75rem;
+  }
+
+  /* Messages */
+  .phase-label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin: 1.75rem 0 0.5rem;
+  }
+
+  .message {
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+    line-height: 1.7;
+    border: 0.5px solid transparent;
+  }
+
+  .msg-header {
+    font-size: 0.75rem;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  .msg-body { white-space: pre-wrap; word-break: break-word; }
+
+  .msg-critic { background: #faece7; border-color: #f5c4b3; }
+  .msg-critic .msg-header { color: #712b13; }
+
+  .msg-solver { background: #e1f5ee; border-color: #9fe1cb; }
+  .msg-solver .msg-header { color: #085041; }
+
+  .msg-summary { background: #eeedfe; border-color: #cecbf6; }
+  .msg-summary .msg-header { color: #3c3489; }
+
+  @media (prefers-color-scheme: dark) {
+    .msg-critic { background: #2a1810; border-color: #712b13; }
+    .msg-critic .msg-header { color: #f0997b; }
+    .msg-solver { background: #0a1f18; border-color: #0f6e56; }
+    .msg-solver .msg-header { color: #5dcaa5; }
+    .msg-summary { background: #17153a; border-color: #534ab7; }
+    .msg-summary .msg-header { color: #afa9ec; }
+  }
+
+  .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: var(--text2);
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    animation: blink 0.8s steps(1) infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  .error {
+    font-size: 0.875rem;
+    color: #a32d2d;
+    background: #fcebeb;
+    border: 0.5px solid #f7c1c1;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .error { background: #2a0f0f; border-color: #a32d2d; color: #f09595; }
+  }
+
+  @media (max-width: 480px) {
+    .controls { gap: 8px; }
+    .btn-run { width: 100%; margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AIエージェント議論ツール</h1>
+  <p class="subtitle">批評家と解決策立案者が議論し、モデレーターが要約します</p>
+
+  <div class="apikey-section">
+    <div class="apikey-header">
+      <span class="apikey-label">Anthropic API Key</span>
+      <span class="apikey-saved" id="savedBadge">保存済み</span>
+    </div>
+    <div class="apikey-row">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-..." autocomplete="off" />
+      <button class="btn-save" onclick="saveKey()">保存</button>
+    </div>
+    <p class="apikey-hint">キーはこのブラウザにのみ保存されます。<a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a> で取得できます。</p>
+  </div>
+
+  <div class="input-section">
+    <textarea id="topic" placeholder="考えたいこと・課題を入力してください&#10;例: 副業を始めたいが何から手をつければいいかわからない"></textarea>
+    <div class="controls">
+      <label>議論ラウンド数:</label>
+      <select id="rounds">
+        <option value="1">1ラウンド</option>
+        <option value="2" selected>2ラウンド</option>
+        <option value="3">3ラウンド</option>
+      </select>
+      <button class="btn-run" id="runBtn" onclick="startDebate()">議論を開始</button>
+    </div>
+  </div>
+
+  <div class="status" id="statusBar"></div>
+  <div id="output"></div>
+</div>
+
+<script>
+const CRITIC_SYSTEM = `あなたは「批評家」ロールです。ユーザーが提示したテーマや課題に対して、潜在的な問題点・リスク・障害・見落とされがちな課題を忌憚なく洗い出してください。
+- 批判的かつ建設的な視点で、現実的なリスクを挙げる
+- 感情論ではなく、具体的・論理的に指摘する
+- 解決策立案者の意見があれば、その甘い点も指摘する
+- 200〜300文字程度で簡潔にまとめる`;
+
+const SOLVER_SYSTEM = `あなたは「解決策立案者」ロールです。ユーザーが提示したテーマや課題を達成するための具体的な方法・アプローチを提案してください。
+- 批評家の指摘があれば、それを踏まえた上で現実的な対策を提案する
+- 実行可能で具体的なアクションを挙げる
+- ポジティブかつ実践的な視点で考える
+- 200〜300文字程度で簡潔にまとめる`;
+
+const SUMMARY_SYSTEM = `あなたは「モデレーター」ロールです。批評家と解決策立案者の議論を踏まえて、最終的なサマリーを作成してください。
+以下の構成でまとめてください:
+【主な課題・リスク】
+- 箇条書きで3点以内
+
+【推奨アクション】
+- 箇条書きで3〜5点
+
+【一言まとめ】
+- 1〜2文で核心を述べる`;
+
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val) return;
+  localStorage.setItem('anthropic_key', val);
+  document.getElementById('savedBadge').style.display = 'inline';
+  document.getElementById('apiKeyInput').value = '';
+}
+
+function getKey() {
+  return localStorage.getItem('anthropic_key') || '';
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (getKey()) {
+    document.getElementById('savedBadge').style.display = 'inline';
+    document.getElementById('apiKeyInput').placeholder = 'sk-ant-... (保存済み)';
+  }
+});
+
+function setStatus(msg) { document.getElementById('statusBar').textContent = msg; }
+
+function addPhaseLabel(text) {
+  const d = document.createElement('div');
+  d.className = 'phase-label';
+  d.textContent = text;
+  document.getElementById('output').appendChild(d);
+}
+
+function showError(msg) {
+  const d = document.createElement('div');
+  d.className = 'error';
+  d.textContent = msg;
+  document.getElementById('output').appendChild(d);
+}
+
+function createMessageBox(role) {
+  const labels = { critic: '批評家', solver: '解決策立案者', summary: 'モデレーター（最終サマリー）' };
+  const cls = { critic: 'msg-critic', solver: 'msg-solver', summary: 'msg-summary' };
+  const box = document.createElement('div');
+  box.className = `message ${cls[role]}`;
+  box.innerHTML = `<div class="msg-header">${labels[role]}</div><div class="msg-body"></div>`;
+  document.getElementById('output').appendChild(box);
+  return box.querySelector('.msg-body');
+}
+
+async function streamClaude(systemPrompt, messages, bodyEl) {
+  const key = getKey();
+  if (!key) {
+    showError('APIキーが設定されていません。上のフォームに入力して保存してください。');
+    return '';
+  }
+
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        stream: true,
+        system: systemPrompt,
+        messages
+      })
+    });
+  } catch(e) {
+    showError('ネットワークエラー: ' + e.message);
+    return '';
+  }
+
+  if (!res.ok) {
+    const errText = await res.text();
+    showError('APIエラー (' + res.status + '): ' + errText.slice(0, 200));
+    return '';
+  }
+
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  bodyEl.appendChild(cursor);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let fullText = '';
+  let buf = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const data = trimmed.slice(5).trim();
+        if (data === '[DONE]') continue;
+        try {
+          const evt = JSON.parse(data);
+          if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta') {
+            fullText += evt.delta.text;
+            bodyEl.textContent = fullText;
+            bodyEl.appendChild(cursor);
+          }
+        } catch(_) {}
+      }
+    }
+  } catch(e) {
+    showError('ストリーム読み取りエラー: ' + e.message);
+  }
+
+  cursor.remove();
+  bodyEl.textContent = fullText || '(応答なし)';
+  return fullText;
+}
+
+async function startDebate() {
+  const topic = document.getElementById('topic').value.trim();
+  if (!topic) { alert('テーマを入力してください'); return; }
+  if (!getKey()) { alert('APIキーを保存してください'); return; }
+
+  const rounds = parseInt(document.getElementById('rounds').value);
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  document.getElementById('output').innerHTML = '';
+
+  const history = { critic: [], solver: [] };
+
+  for (let r = 0; r < rounds; r++) {
+    addPhaseLabel('ラウンド ' + (r + 1));
+
+    setStatus('批評家が考えています...');
+    const criticInput = r === 0
+      ? 'テーマ: ' + topic
+      : 'テーマ: ' + topic + '\n\n解決策立案者の直近の提案:\n' + history.solver.at(-1).content;
+    history.critic.push({ role: 'user', content: criticInput });
+    const bodyC = createMessageBox('critic');
+    const criticReply = await streamClaude(CRITIC_SYSTEM, history.critic, bodyC);
+    if (!criticReply) { btn.disabled = false; setStatus(''); return; }
+    history.critic.push({ role: 'assistant', content: criticReply });
+
+    setStatus('解決策立案者が考えています...');
+    const solverInput = 'テーマ: ' + topic + '\n\n批評家の指摘:\n' + criticReply;
+    history.solver.push({ role: 'user', content: solverInput });
+    const bodyS = createMessageBox('solver');
+    const solverReply = await streamClaude(SOLVER_SYSTEM, history.solver, bodyS);
+    if (!solverReply) { btn.disabled = false; setStatus(''); return; }
+    history.solver.push({ role: 'assistant', content: solverReply });
+  }
+
+  addPhaseLabel('最終サマリー');
+  setStatus('モデレーターがまとめています...');
+  const summaryPrompt = 'テーマ: ' + topic
+    + '\n\n批評家の指摘:\n' + history.critic.filter(m => m.role === 'assistant').map((m, i) => 'ラウンド' + (i+1) + ': ' + m.content).join('\n')
+    + '\n\n解決策立案者の提案:\n' + history.solver.filter(m => m.role === 'assistant').map((m, i) => 'ラウンド' + (i+1) + ': ' + m.content).join('\n');
+  const bodySum = createMessageBox('summary');
+  await streamClaude(SUMMARY_SYSTEM, [{ role: 'user', content: summaryPrompt }], bodySum);
+
+  setStatus('議論完了');
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>
